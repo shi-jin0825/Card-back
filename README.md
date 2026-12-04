@@ -14,11 +14,26 @@
 ## 技术要点
 
 - Three.js（CDN importmap 引入，无需 npm 构建）
-- Canvas 程序化生成卡包、卡背、卡面、星形粒子等全部贴图
+- 卡面插画为成套盲盒小猫角色设定，`art.js` 以 data URI 内嵌，规避 `file://` 下的 canvas 跨域污染
+- Canvas 程序化生成卡包、卡背、信息面板、星级等全部版式与文字层
 - 96 段 verlet 弹簧链模拟撕包手感
 - WebAudio 合成撕包、爆包、翻卡音效
 - UnrealBloomPass 泛光后期
 - 自定义状态机：IDLE → LIGHT_SWEEP → TEAR_READY → TEARING → BURST → SPREAD → REVEAL → INSPECT → COLLECTION
+
+## 卡面设定
+
+五张卡对应五只盲盒小猫，主题色与稀有度成体系：
+
+| 编号 | 卡名 | 角色 | 类别 | 稀有度 |
+|------|------|------|------|--------|
+| 001 | SUNSPOT | 日冕·阿阳（橘虎斑） | SOLAR | HOLO |
+| 002 | STARDUST | 星轨·星野（银渐层） | ORIGIN | HOLO |
+| 003 | NIGHTKEEPER | 遗物·墨守（黑猫） | RELIC | ULTRA |
+| 004 | NEBULA WEAVER | 星云·织织（三花） | NEBULA | ULTRA |
+| 005 | COSMOS FINALE | 终章·弥夜（布偶白猫） | COSMOS | SECRET |
+
+插画文件为 `assets/card-00X.jpg`（904×880，与卡面插画窗口 1:1）。替换美术时只需改写 `art.js` 中对应键值，页面无需改动。
 
 ## 本地运行
 

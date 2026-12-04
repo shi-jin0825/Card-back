@@ -149,6 +149,8 @@ setTimeout(function () {
 }, 9000);
 </script>
 
+<script src="art.js"></script>
+
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -578,6 +580,28 @@ function makeCardBackTexture() {
   return t;
 }
 
+/* 卡面插画：由 art.js 以 data URI 提供，预加载后供 Canvas 直接绘制。
+   data URI 不受 file:// 跨域限制，因此不会污染 canvas 纹理。 */
+const ART_IMGS = {};
+function preloadArt() {
+  const src = window.CARD_ART || {};
+  const jobs = Object.keys(src).map((id) => {
+    const img = new Image();
+    ART_IMGS[id] = img;
+    img.src = src[id];
+    return (img.decode ? img.decode() : Promise.resolve()).catch(() => {});
+  });
+  // 最多等 3 秒，超时则用兜底渐变，不阻塞启动
+  return Promise.race([
+    Promise.all(jobs),
+    new Promise((r) => setTimeout(r, 3000))
+  ]);
+}
+function getArtImage(id) {
+  const img = ART_IMGS[id];
+  return (img && img.complete && img.naturalWidth) ? img : null;
+}
+
 const RARITY = {
   HOLO:   { accent: '#5ce6ff', panel: '#eef0f2', label: 'HOLO RARE' },
   ULTRA:  { accent: '#ffb43c', panel: '#f2e7ce', label: 'ULTRA RARE' },
@@ -598,29 +622,42 @@ function makeCardFaceTexture(card) {
   const wx = 60, wy = 90, ww = W - 120, wh = 880;
   g.save();
   roundRect(g, wx, wy, ww, wh, 36); g.clip();
-  const art = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
-  art.addColorStop(0, `hsl(${h1}, 66%, 54%)`);
-  art.addColorStop(0.55, `hsl(${h2}, 70%, 47%)`);
-  art.addColorStop(1, `hsl(${h3}, 64%, 36%)`);
-  g.fillStyle = art; g.fillRect(wx, wy, ww, wh);
-  // 光斑
-  const glow = g.createRadialGradient(wx + ww * 0.5, wy + wh * 0.45, 20, wx + ww * 0.5, wy + wh * 0.45, ww * 0.6);
-  glow.addColorStop(0, 'rgba(255,255,255,.28)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = glow; g.fillRect(wx, wy, ww, wh);
-  // 吉祥物剪影
-  drawMascot(g, wx + ww / 2, wy + wh * 0.56, 190, false);
+
+  const artImg = getArtImage(card.id);
+  if (artImg) {
+    // 真实插画：铺满窗口
+    g.drawImage(artImg, wx, wy, ww, wh);
+  } else {
+    // 兜底：程序化渐变 + 吉祥物
+    const art = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+    art.addColorStop(0, `hsl(${h1}, 66%, 54%)`);
+    art.addColorStop(0.55, `hsl(${h2}, 70%, 47%)`);
+    art.addColorStop(1, `hsl(${h3}, 64%, 36%)`);
+    g.fillStyle = art; g.fillRect(wx, wy, ww, wh);
+    drawMascot(g, wx + ww / 2, wy + wh * 0.56, 190, false);
+  }
+
+  // 下缘压暗，让插画与下方信息面板自然衔接
+  const fadeY = wy + wh * 0.72;
+  const fade = g.createLinearGradient(0, fadeY, 0, wy + wh);
+  fade.addColorStop(0, 'rgba(8,6,16,0)');
+  fade.addColorStop(1, 'rgba(8,6,16,.42)');
+  g.fillStyle = fade; g.fillRect(wx, fadeY, ww, wy + wh - fadeY);
   g.restore();
   // 窗口描边
   g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 4;
   roundRect(g, wx, wy, ww, wh, 36); g.stroke();
 
-  // 顶部 NEW 胶囊
-  roundRect(g, 72, 118, 130, 52, 26); g.fillStyle = '#e8394a'; g.fill();
+  // 顶部 NEW 胶囊（半透明磨砂，降低对插画的遮挡感）
+  roundRect(g, 72, 118, 130, 52, 26);
+  g.fillStyle = 'rgba(228,54,72,.9)'; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2; g.stroke();
   g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center';
   g.fillText('NEW', 137, 154);
   // 类型胶囊
-  roundRect(g, W - 72 - 300, 118, 300, 52, 26); g.fillStyle = 'rgba(20,16,30,.72)'; g.fill();
+  roundRect(g, W - 72 - 300, 118, 300, 52, 26);
+  g.fillStyle = 'rgba(14,10,24,.52)'; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 2; g.stroke();
   g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif';
   g.fillText(card.cn, W - 72 - 150, 153);
 
@@ -748,11 +785,11 @@ function setPackExpression(sweat) {
    7. 卡片系统
    ============================================================ */
 const CARDS = [
-  { id: '001', en: 'SOLAR CORONA',  cn: '熔金日冕', cat: 'SOLAR',  rarity: 'HOLO',   hue: [38, 20, 320] },
-  { id: '002', en: 'ORIGIN SPARK',  cn: '星轨起源', cat: 'ORIGIN', rarity: 'HOLO',   hue: [190, 210, 260] },
-  { id: '003', en: 'RELIC CORE',    cn: '遗物之核', cat: 'RELIC',  rarity: 'ULTRA',  hue: [280, 250, 200] },
-  { id: '004', en: 'NEBULA WEAVER', cn: '星云织者', cat: 'NEBULA', rarity: 'ULTRA',  hue: [150, 175, 210] },
-  { id: '005', en: 'COSMOS FINALE', cn: '宇宙终章', cat: 'COSMOS', rarity: 'SECRET', hue: [320, 285, 240] }
+  { id: '001', en: 'SUNSPOT',       cn: '日冕·阿阳', cat: 'SOLAR',  rarity: 'HOLO',   hue: [38, 20, 320] },
+  { id: '002', en: 'STARDUST',      cn: '星轨·星野', cat: 'ORIGIN', rarity: 'HOLO',   hue: [190, 210, 260] },
+  { id: '003', en: 'NIGHTKEEPER',   cn: '遗物·墨守', cat: 'RELIC',  rarity: 'ULTRA',  hue: [280, 250, 200] },
+  { id: '004', en: 'NEBULA WEAVER', cn: '星云·织织', cat: 'NEBULA', rarity: 'ULTRA',  hue: [150, 175, 210] },
+  { id: '005', en: 'COSMOS FINALE', cn: '终章·弥夜', cat: 'COSMOS', rarity: 'SECRET', hue: [320, 285, 240] }
 ];
 
 const CARD_W = 1.7, CARD_H = 2.4, CARD_D = 0.03;
@@ -1494,8 +1531,9 @@ document.getElementById('soundBtn').addEventListener('click', () => {
 /* ============================================================
    17. 启动
    ============================================================ */
-function boot() {
+async function boot() {
   try {
+    await preloadArt();
     initRenderer();
     initLights();
     initEnvironment();

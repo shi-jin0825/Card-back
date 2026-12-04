@@ -9,3 +9,6 @@ Thumbs.db
 
 # logs
 *.log
+
+# 高分辨率源图（仅本地保留，仓库内使用 assets/*.jpg 优化版）
+assets/original/
